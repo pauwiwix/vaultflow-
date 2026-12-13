@@ -1,0 +1,2465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VaultFlow — Personal Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --glass-bg: rgba(255, 255, 255, 0.56);
+      --glass-bg-strong: rgba(255, 255, 255, 0.86);
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --glass-shadow: 0 6px 24px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      --glass-shadow-hover: 0 10px 30px rgba(16, 185, 129, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+      --text-primary: #0b1324;
+      --text-secondary: #475569;
+      --input-bg: rgba(255, 255, 255, 0.68);
+      --input-border: rgba(148, 163, 184, 0.34);
+    }
+
+    html.dark {
+      --glass-bg: rgba(14, 10, 24, 0.62);
+      --glass-bg-strong: rgba(18, 12, 32, 0.88);
+      --glass-border: rgba(168, 85, 247, 0.24);
+      --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --glass-shadow-hover: 0 12px 34px rgba(147, 51, 234, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --input-bg: rgba(12, 8, 22, 0.68);
+      --input-border: rgba(168, 85, 247, 0.28);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      color: var(--text-primary);
+      transition: color 0.3s ease;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      letter-spacing: -0.02em;
+    }
+
+    .tabular-nums {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      overflow: hidden;
+      pointer-events: none;
+      background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 52%, #d1fae5 100%);
+      transition: background 0.55s ease;
+    }
+
+    html.dark .ambient-bg {
+      background: linear-gradient(135deg, #030206 0%, #0a0514 50%, #17082e 100%);
+    }
+
+    .ambient-grain {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .glow-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(84px);
+      opacity: 0.72;
+      will-change: transform;
+    }
+
+    .glow-orb-1 {
+      width: 50vw; height: 50vw; max-width: 640px; max-height: 640px;
+      top: -16%; left: -10%;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.42) 0%, rgba(167, 243, 208, 0.2) 60%, transparent 100%);
+      animation: float-1 16s ease-in-out infinite alternate;
+    }
+
+    .glow-orb-2 {
+      width: 46vw; height: 46vw; max-width: 580px; max-height: 580px;
+      bottom: -18%; right: -8%;
+      background: radial-gradient(circle, rgba(52, 211, 153, 0.36) 0%, rgba(255, 255, 255, 0.65) 58%, transparent 100%);
+      animation: float-2 21s ease-in-out infinite alternate;
+    }
+
+    html.dark .glow-orb-1 {
+      background: radial-gradient(circle, rgba(147, 51, 234, 0.48) 0%, rgba(88, 28, 135, 0.22) 60%, transparent 100%);
+      opacity: 0.85;
+    }
+
+    html.dark .glow-orb-2 {
+      background: radial-gradient(circle, rgba(126, 34, 206, 0.42) 0%, rgba(30, 27, 75, 0.3) 60%, transparent 100%);
+      opacity: 0.85;
+    }
+
+    @keyframes float-1 {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(10vw, 12vh, 0) scale(1.1); }
+    }
+    @keyframes float-2 {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(-12vw, -10vh, 0) scale(1.12); }
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+    }
+
+    .glass-card:hover {
+      box-shadow: var(--glass-shadow-hover);
+    }
+
+    .glass-modal {
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    }
+
+    .glass-input {
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      color: var(--text-primary);
+      backdrop-filter: blur(10px);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .glass-input:focus {
+      outline: none;
+      border-color: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+    }
+
+    html.dark .glass-input:focus {
+      border-color: #a855f7;
+      box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.28);
+    }
+
+    button {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:active { transform: scale(0.95) !important; }
+
+    .glass-btn-soft {
+      background: rgba(255, 255, 255, 0.52);
+      backdrop-filter: blur(14px) saturate(160%);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.74);
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+      color: var(--text-primary);
+    }
+
+    .glass-btn-soft:hover {
+      background: rgba(255, 255, 255, 0.78);
+      transform: translateY(-1px);
+    }
+
+    html.dark .glass-btn-soft {
+      background: rgba(28, 18, 48, 0.58);
+      border: 1px solid rgba(192, 132, 252, 0.26);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+    }
+
+    html.dark .glass-btn-soft:hover {
+      background: rgba(46, 28, 78, 0.75);
+      border-color: rgba(192, 132, 252, 0.45);
+    }
+
+    .glass-btn-primary {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.82), rgba(5, 150, 105, 0.9));
+      backdrop-filter: blur(14px) saturate(170%);
+      -webkit-backdrop-filter: blur(14px) saturate(170%);
+      border: 1px solid rgba(255, 255, 255, 0.48);
+      box-shadow: 0 5px 18px rgba(16, 185, 129, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      color: #ffffff;
+    }
+
+    .glass-btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    html.dark .glass-btn-primary {
+      background: linear-gradient(135deg, rgba(147, 51, 234, 0.76), rgba(109, 40, 217, 0.86));
+      border: 1px solid rgba(216, 180, 254, 0.42);
+      box-shadow: 0 5px 20px rgba(147, 51, 234, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+    }
+
+    .glass-btn-danger {
+      background: rgba(244, 63, 94, 0.14);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(244, 63, 94, 0.32);
+      color: #e11d48;
+    }
+    html.dark .glass-btn-danger { color: #fda4af; }
+
+    .input-error {
+      border-color: #f43f5e !important;
+      box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.26) !important;
+      animation: input-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes input-shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .error-msg {
+      color: #f43f5e;
+      font-size: 11px;
+      font-weight: 500;
+      margin-top: 3px;
+    }
+
+    @keyframes view-enter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view-enter { animation: view-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    @keyframes modal-spring {
+      from { opacity: 0; transform: scale(0.95) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal-spring { animation: modal-spring 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    @keyframes splash-logo-in {
+      0% { opacity: 0; transform: scale(0.72) translateY(14px); }
+      65% { opacity: 1; transform: scale(1.06) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes splash-text-in {
+      0% { opacity: 0; transform: translateY(10px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes splash-bar {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+    @keyframes splash-ring {
+      0% { transform: scale(0.9); opacity: 0.65; }
+      70% { transform: scale(1.38); opacity: 0; }
+      100% { transform: scale(1.38); opacity: 0; }
+    }
+    .splash-logo-anim { animation: splash-logo-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .splash-text-anim { animation: splash-text-in 0.55s 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .splash-bar-anim { animation: splash-bar 1.35s 0.15s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+    .splash-ring-anim { animation: splash-ring 1.5s 0.15s ease-out infinite; }
+    #launch-splash {
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    #launch-splash.splash-exit {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+
+    @keyframes expense-pop {
+      0% { opacity: 0; transform: scale(0.84) translateY(-18px); }
+      60% { opacity: 1; transform: scale(1.04) translateY(4px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-expense-pop { animation: expense-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    @keyframes income-pop {
+      0% { opacity: 0; transform: scale(0.72) translateY(16px); }
+      20% { opacity: 1; transform: scale(1.06) translateY(-4px); }
+      35% { transform: scale(1) translateY(0); }
+      85% { opacity: 1; transform: scale(1) translateY(0); }
+      100% { opacity: 0; transform: scale(0.95) translateY(-14px); }
+    }
+    .animate-income-pop { animation: income-pop 1.65s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    .press-ripple {
+      position: absolute;
+      border-radius: 9999px;
+      transform: scale(0);
+      background: rgba(255, 255, 255, 0.42);
+      animation: ripple-expand 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+    @keyframes ripple-expand { to { transform: scale(3.2); opacity: 0; } }
+
+    html.tour-active, body.tour-active {
+      overflow: hidden !important;
+      touch-action: none;
+    }
+
+    .tour-highlight-ring {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      border-radius: 16px;
+      border: 2px solid #10b981;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.6), 0 0 24px rgba(16, 185, 129, 0.55);
+      transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.dark .tour-highlight-ring {
+      border-color: #c084fc;
+      box-shadow: 0 0 0 9999px rgba(2, 1, 8, 0.74), 0 0 28px rgba(168, 85, 247, 0.65);
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row antialiased">
+  <!-- Launch Logo Splash -->
+  <div id="launch-splash" class="fixed inset-0 z-[90] flex flex-col items-center justify-center p-6 bg-slate-50/95 dark:bg-[#090612]/96 backdrop-blur-xl cursor-pointer">
+    <div class="relative flex flex-col items-center text-center space-y-4">
+      <div class="relative">
+        <span class="splash-ring-anim absolute inset-0 rounded-3xl bg-emerald-400/35 dark:bg-purple-500/35"></span>
+        <div class="splash-logo-anim relative w-20 h-20 rounded-3xl bg-gradient-to-br from-emerald-500 via-teal-500 to-emerald-600 dark:from-purple-500 dark:via-fuchsia-500 dark:to-indigo-600 flex items-center justify-center text-white shadow-2xl shadow-emerald-500/30 dark:shadow-purple-600/40">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </div>
+      </div>
+      <div class="splash-text-anim space-y-1">
+        <h1 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">VaultFlow</h1>
+        <p class="text-xs font-medium uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">Personal Ledger</p>
+      </div>
+      <div class="w-36 h-1 rounded-full bg-slate-200/80 dark:bg-white/10 overflow-hidden mt-2">
+        <div class="splash-bar-anim h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 dark:from-purple-500 dark:to-fuchsia-400"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="glow-orb glow-orb-1"></div>
+    <div class="glow-orb glow-orb-2"></div>
+  </div>
+  <div class="ambient-grain" aria-hidden="true"></div>
+
+  <!-- Compact Mobile Header (No Sound or Theme Buttons) -->
+  <header class="lg:hidden sticky top-0 z-30 glass-panel border-b border-white/40 dark:border-purple-500/20 px-3 py-2.5 flex items-center justify-between gap-2">
+    <button id="mobile-brand-btn" data-tour="brand-mobile" class="flex items-center gap-2 min-w-0 text-left rounded-xl px-1.5 py-1 hover:bg-white/30 dark:hover:bg-purple-900/25">
+      <div class="w-7 h-7 rounded-lg glass-btn-primary flex items-center justify-center shrink-0">
+        <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+      </div>
+      <span class="font-display font-bold text-sm truncate">VaultFlow</span>
+    </button>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="mobile-guide-btn" aria-label="Walkthrough" class="p-1.5 rounded-lg glass-btn-soft"><i data-lucide="help-circle" class="w-4 h-4"></i></button>
+      <button id="mobile-add-tx-btn" class="px-2.5 py-1.5 rounded-lg glass-btn-primary text-xs font-semibold whitespace-nowrap">+ Log</button>
+      <button id="mobile-menu-toggle" aria-label="Menu" class="p-1.5 rounded-lg glass-btn-soft"><i data-lucide="menu" class="w-4 h-4"></i></button>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer -->
+  <div id="mobile-nav-drawer" class="hidden lg:hidden fixed inset-0 z-40 bg-slate-950/45 backdrop-blur-sm">
+    <div class="w-60 glass-modal h-full p-3.5 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200/40 dark:border-purple-500/20">
+          <span class="font-display font-bold text-sm">VaultFlow</span>
+          <button id="mobile-menu-close" class="p-1 rounded-lg glass-btn-soft"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <nav id="mobile-nav-links" class="space-y-1"></nav>
+      </div>
+      <div class="text-[11px] text-slate-500 dark:text-slate-400">Customize theme &amp; sound in Settings</div>
+    </div>
+  </div>
+
+  <!-- Compact Desktop Sidebar (No Sound or Theme Buttons) -->
+  <aside class="hidden lg:flex lg:w-56 lg:flex-col lg:fixed lg:inset-y-0 glass-panel border-r border-white/50 dark:border-purple-500/20 z-20">
+    <div class="px-3.5 py-3 flex items-center justify-between border-b border-slate-200/40 dark:border-purple-500/20">
+      <button id="desktop-brand-btn" data-tour="brand" class="flex items-center gap-2.5 text-left rounded-xl p-1 hover:bg-white/30 dark:hover:bg-purple-900/25 min-w-0">
+        <div class="w-8 h-8 rounded-xl glass-btn-primary flex items-center justify-center shrink-0">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-bold leading-none truncate">VaultFlow</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Personal Ledger</p>
+        </div>
+      </button>
+      <button id="desktop-guide-btn" title="Interactive Walkthrough" class="p-1.5 rounded-lg glass-btn-soft shrink-0">
+        <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+
+    <div class="p-3 flex-1 overflow-y-auto space-y-4">
+      <nav id="desktop-nav-links" class="space-y-1"></nav>
+
+      <div class="rounded-xl p-3 glass-card space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Net Balance</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-purple-400"></span>
+        </div>
+        <div id="sidebar-networth-value" class="text-base font-bold tabular-nums truncate">—</div>
+        <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/40 dark:border-purple-500/15">
+          <span>Wallets</span>
+          <span id="sidebar-wallet-count" class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-3 border-t border-slate-200/40 dark:border-purple-500/20 text-[11px] text-slate-500 dark:text-slate-400">
+      Theme &amp; sound in <span class="font-semibold text-slate-700 dark:text-slate-200">Settings</span>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 lg:pl-56 min-w-0">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 py-4 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="view-title" class="text-lg sm:text-xl font-bold truncate">Overview</h2>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="quick-add-wallet-btn" data-tour="add-wallet" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-btn-soft text-xs font-semibold whitespace-nowrap">
+            <i data-lucide="wallet" class="w-3.5 h-3.5 text-emerald-600 dark:text-purple-300"></i>
+            <span>+ Wallet</span>
+          </button>
+          <button id="quick-add-bill-btn" data-tour="add-bill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-btn-soft text-xs font-semibold whitespace-nowrap">
+            <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span>+ Bill</span>
+          </button>
+          <button id="quick-add-tx-btn" data-tour="add-tx" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold whitespace-nowrap">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Log Money</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="app-view" class="space-y-3.5"></div>
+    </div>
+  </main>
+
+  <!-- Modal -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-3">
+    <div id="modal-panel" class="glass-modal rounded-2xl w-full max-w-md max-h-[88vh] overflow-y-auto animate-modal-spring">
+      <div class="px-4 py-3 border-b border-slate-200/40 dark:border-purple-500/20 flex items-center justify-between sticky top-0 backdrop-blur-md z-10">
+        <h3 id="modal-title" class="text-sm font-bold">Modal</h3>
+        <button id="modal-close-btn" class="p-1 rounded-lg glass-btn-soft"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+      </div>
+      <div id="modal-body" class="p-4"></div>
+    </div>
+  </div>
+
+  <!-- Income Celebration Overlay -->
+  <div id="income-overlay" class="hidden fixed inset-0 z-[70] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="income-pop-card" class="glass-modal rounded-3xl px-8 py-6 text-center space-y-2 border border-emerald-400/50 dark:border-emerald-400/40 shadow-2xl">
+      <div class="text-xs font-bold uppercase tracking-widest text-emerald-500">Income Added</div>
+      <div id="income-counter-text" class="text-3xl sm:text-4xl font-bold tabular-nums text-emerald-500">+₱0.00</div>
+      <div id="income-wallet-sub" class="text-xs text-slate-500 dark:text-slate-300"></div>
+    </div>
+  </div>
+
+  <!-- Expense Deduction Overlay -->
+  <div id="expense-overlay" class="hidden fixed inset-0 z-[70] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="expense-pop-card" class="glass-modal rounded-3xl px-8 py-6 text-center space-y-2 border border-rose-400/50 dark:border-rose-400/40 shadow-2xl">
+      <div class="text-xs font-bold uppercase tracking-widest text-rose-500">Expense Recorded</div>
+      <div id="expense-counter-text" class="text-3xl sm:text-4xl font-bold tabular-nums text-rose-500">-₱0.00</div>
+      <div id="expense-wallet-sub" class="text-xs text-slate-500 dark:text-slate-300"></div>
+    </div>
+  </div>
+
+  <!-- Spotlight Tour Overlay -->
+  <div id="tour-layer" class="hidden fixed inset-0 z-[58]">
+    <div id="tour-ring" class="tour-highlight-ring"></div>
+    <div id="tour-card" class="fixed z-[65] w-80 max-w-[92vw] glass-modal rounded-2xl p-4 space-y-3 animate-modal-spring"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-3 right-3 z-50 space-y-1.5 max-w-xs w-full pointer-events-none px-3 sm:px-0"></div>
+
+  <script>
+    // =========================================================================
+    // 1. APP CATALOG & CONSTANTS
+    // =========================================================================
+    const STORAGE_KEY = 'vaultflow_ledger_v2';
+    const ONBOARD_KEY = 'vaultflow_tour_done_v3';
+    const TODAY_STR = '2026-12-13';
+    const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+    const CURRENCIES = {
+      PHP: { symbol: '₱', code: 'PHP', name: 'Philippine Peso (₱)' },
+      USD: { symbol: '$', code: 'USD', name: 'US Dollar ($)' },
+      EUR: { symbol: '€', code: 'EUR', name: 'Euro (€)' },
+      GBP: { symbol: '£', code: 'GBP', name: 'British Pound (£)' },
+      JPY: { symbol: '¥', code: 'JPY', name: 'Japanese Yen (¥)' },
+    };
+
+    const FINANCE_APPS = [
+      { id: 'gcash', name: 'GCash', subtype: 'E-Wallet', color: '#007DFE', short: 'G' },
+      { id: 'maya', name: 'Maya', subtype: 'E-Wallet', color: '#10B981', short: 'M' },
+      { id: 'gotyme', name: 'GoTyme Bank', subtype: 'Digital Bank', color: '#06B6D4', short: 'GT' },
+      { id: 'seabank', name: 'SeaBank', subtype: 'Digital Bank', color: '#F97316', short: 'SB' },
+      { id: 'bpi', name: 'BPI Mobile', subtype: 'Bank', color: '#B91C1C', short: 'BPI' },
+      { id: 'bdo', name: 'BDO Online', subtype: 'Bank', color: '#1D4ED8', short: 'BDO' },
+      { id: 'unionbank', name: 'UnionBank', subtype: 'Bank', color: '#EA580C', short: 'UB' },
+      { id: 'metrobank', name: 'Metrobank', subtype: 'Bank', color: '#2563EB', short: 'MB' },
+      { id: 'landbank', name: 'LandBank', subtype: 'Bank', color: '#15803D', short: 'LB' },
+      { id: 'rcbc', name: 'RCBC Pulz', subtype: 'Bank', color: '#0284C7', short: 'RC' },
+      { id: 'cimb', name: 'CIMB Bank', subtype: 'Digital Bank', color: '#DC2626', short: 'CI' },
+      { id: 'tonik', name: 'Tonik', subtype: 'Digital Bank', color: '#7C3AED', short: 'TK' },
+      { id: 'paypal', name: 'PayPal', subtype: 'Global Wallet', color: '#003087', short: 'PP' },
+      { id: 'wise', name: 'Wise', subtype: 'Global Wallet', color: '#16A34A', short: 'W' },
+      { id: 'cash', name: 'Physical Cash', subtype: 'Cash', color: '#475569', short: '₱' },
+      { id: 'card', name: 'Credit Card', subtype: 'Credit', color: '#E11D48', short: 'CC' },
+    ];
+
+    function renderAppBadge(iconId, customColor, sizeClass = 'w-7 h-7 text-[10px]') {
+      const app = FINANCE_APPS.find(a => a.id === iconId);
+      const color = customColor || (app ? app.color : '#64748b');
+      const label = app ? app.short : 'W';
+      return `<span class="${sizeClass} rounded-lg font-display font-bold text-white inline-flex items-center justify-center shrink-0 shadow-sm" style="background:${color}">${escapeHtml(label)}</span>`;
+    }
+
+    function getDefaultState() {
+      return {
+        theme: 'light',
+        soundEnabled: true,
+        notificationsEnabled: true,
+        notifyDaysBefore: 3,
+        currency: 'PHP',
+        activeView: 'overview',
+        txFilter: { search: '', type: 'all', account: 'all' },
+        categories: {
+          expense: [
+            { id: 'food', name: 'Food & Groceries', color: '#10b981' },
+            { id: 'transport', name: 'Transport', color: '#0ea5e9' },
+            { id: 'shopping', name: 'Shopping', color: '#ec4899' },
+            { id: 'health', name: 'Health', color: '#14b8a6' },
+            { id: 'other', name: 'Other', color: '#64748b' },
+          ],
+          income: [
+            { id: 'salary', name: 'Salary', color: '#10b981' },
+            { id: 'side', name: 'Side Income', color: '#0ea5e9' },
+            { id: 'gift', name: 'Allowance / Gift', color: '#8b5cf6' },
+          ],
+          bill: [
+            { id: 'utilities', name: 'Electric / Water', color: '#f59e0b' },
+            { id: 'internet', name: 'Internet / Load', color: '#6366f1' },
+            { id: 'rent', name: 'Rent / Housing', color: '#8b5cf6' },
+            { id: 'subs', name: 'Subscription', color: '#ec4899' },
+            { id: 'debt', name: 'Loan / Installment', color: '#f43f5e' },
+          ],
+        },
+        accounts: [],
+        transactions: [],
+        bills: [],
+        goals: [],
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const def = getDefaultState();
+          return { ...def, ...parsed, categories: { ...def.categories, ...(parsed.categories || {}) } };
+        }
+      } catch (e) {}
+      return getDefaultState();
+    }
+
+    let state = loadState();
+    let chartInstances = {};
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. SOUND, HAPTICS, INCOME CELEBRATION & VALIDATION
+    // =========================================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playFeedback(kind = 'tap') {
+      if (!state.soundEnabled) return;
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          if (kind === 'error') navigator.vibrate([24, 28, 24]);
+          else if (kind === 'income') navigator.vibrate([15, 22, 18, 22, 26]);
+          else if (kind === 'expense') navigator.vibrate([20, 24, 14]);
+          else if (kind === 'success') navigator.vibrate([12, 20, 16]);
+          else navigator.vibrate(9);
+        }
+      } catch (e) {}
+
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        if (kind === 'tap' || kind === 'toggle') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(kind === 'toggle' ? 430 : 540, now);
+          osc.frequency.exponentialRampToValueAtTime(kind === 'toggle' ? 640 : 760, now + 0.035);
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.045);
+        } else if (kind === 'success') {
+          [587.33, 880].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.06;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.075, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.14);
+          });
+        } else if (kind === 'income') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.075;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.09, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.26);
+          });
+        } else if (kind === 'expense') {
+          [587.33, 440.0, 329.63].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            const t = now + i * 0.075;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.085, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.24);
+          });
+        } else if (kind === 'error') {
+          [170, 125].forEach((f, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            const t = now + i * 0.07;
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.05, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(t); osc.stop(t + 0.075);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function showIncomeCelebration(amount, walletName) {
+      const overlay = document.getElementById('income-overlay');
+      const card = document.getElementById('income-pop-card');
+      const textEl = document.getElementById('income-counter-text');
+      const subEl = document.getElementById('income-wallet-sub');
+      if (!overlay || !textEl) return;
+
+      subEl.textContent = walletName ? `Added to ${walletName}` : 'Balance increased';
+      card.classList.remove('animate-income-pop');
+      void card.offsetWidth;
+      card.classList.add('animate-income-pop');
+      overlay.classList.remove('hidden');
+      playFeedback('income');
+
+      const duration = 780;
+      const start = performance.now();
+      const target = Number(amount) || 0;
+
+      const step = (now) => {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        textEl.textContent = formatMoney(target * eased, true);
+        if (p < 1) requestAnimationFrame(step);
+        else textEl.textContent = formatMoney(target, true);
+      };
+      requestAnimationFrame(step);
+
+      const hide = () => overlay.classList.add('hidden');
+      const timer = setTimeout(hide, 1650);
+      overlay.onclick = () => { clearTimeout(timer); hide(); };
+    }
+
+    function showExpenseAnimation(amount, walletName) {
+      const overlay = document.getElementById('expense-overlay');
+      const card = document.getElementById('expense-pop-card');
+      const textEl = document.getElementById('expense-counter-text');
+      const subEl = document.getElementById('expense-wallet-sub');
+      if (!overlay || !textEl) return;
+
+      subEl.textContent = walletName ? `Deducted from ${walletName}` : 'Balance decreased';
+      card.classList.remove('animate-expense-pop');
+      void card.offsetWidth;
+      card.classList.add('animate-expense-pop');
+      overlay.classList.remove('hidden');
+      playFeedback('expense');
+
+      const duration = 780;
+      const start = performance.now();
+      const target = Math.abs(Number(amount) || 0);
+
+      const step = (now) => {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        textEl.textContent = '-' + formatMoney(target * eased, false);
+        if (p < 1) requestAnimationFrame(step);
+        else textEl.textContent = '-' + formatMoney(target, false);
+      };
+      requestAnimationFrame(step);
+
+      const hide = () => overlay.classList.add('hidden');
+      const timer = setTimeout(hide, 1650);
+      overlay.onclick = () => { clearTimeout(timer); hide(); };
+    }
+
+    const NOTIFY_LOG_KEY = 'vaultflow_notified_bills_v1';
+
+    function getDueSoonBills(daysAhead = state.notifyDaysBefore) {
+      const limit = Number.isFinite(Number(daysAhead)) ? Number(daysAhead) : 3;
+      return state.bills
+        .filter(b => b.status !== 'paid' && b.dueDate)
+        .map(b => ({ bill: b, diffDays: daysUntil(b.dueDate) }))
+        .filter(item => item.diffDays <= limit)
+        .sort((a, b) => a.diffDays - b.diffDays);
+    }
+
+    function checkDueBillNotifications(forceNotify = false) {
+      if (!state.notificationsEnabled) return;
+      const dueSoon = getDueSoonBills(state.notifyDaysBefore);
+      if (!dueSoon.length) return;
+
+      let sentLog = {};
+      try { sentLog = JSON.parse(localStorage.getItem(NOTIFY_LOG_KEY) || '{}'); } catch (e) {}
+
+      const toAlert = forceNotify
+        ? dueSoon
+        : dueSoon.filter(({ bill }) => !sentLog[`${bill.id}_${bill.dueDate}_${TODAY_STR}`]);
+
+      if (!toAlert.length) return;
+
+      toAlert.forEach(({ bill, diffDays }) => {
+        sentLog[`${bill.id}_${bill.dueDate}_${TODAY_STR}`] = true;
+        const when = diffDays < 0
+          ? `Overdue by ${Math.abs(diffDays)} day(s)`
+          : diffDays === 0
+            ? 'Due today'
+            : `Due in ${diffDays} day(s)`;
+        const title = `VaultFlow Bill Reminder: ${bill.name}`;
+        const body = `${when} (${bill.dueDate}) · ${formatMoney(bill.amount)}`;
+
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try { new Notification(title, { body, tag: `vf-bill-${bill.id}` }); } catch (e) {}
+        }
+      });
+
+      try { localStorage.setItem(NOTIFY_LOG_KEY, JSON.stringify(sentLog)); } catch (e) {}
+
+      const first = toAlert[0];
+      const whenShort = first.diffDays < 0 ? 'overdue' : first.diffDays === 0 ? 'due today' : `due in ${first.diffDays}d`;
+      const extra = toAlert.length > 1 ? ` (+${toAlert.length - 1} more)` : '';
+      showToast(`Bill alert: ${first.bill.name} (${formatMoney(first.bill.amount)}) is ${whenShort}${extra}`, 'info');
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', state.theme === 'dark');
+    }
+
+    function parseStrictNumber(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      const trimmed = String(raw).trim();
+      if (!trimmed || !/^-?\d+(\.\d+)?$/.test(trimmed)) return NaN;
+      const num = Number(trimmed);
+      return Number.isFinite(num) ? num : NaN;
+    }
+
+    function triggerInputError(inputEl, message) {
+      playFeedback('error');
+      if (!inputEl) return;
+      inputEl.classList.remove('input-error');
+      void inputEl.offsetWidth;
+      inputEl.classList.add('input-error');
+      const parent = inputEl.parentElement;
+      if (parent) {
+        let err = parent.querySelector('.error-msg');
+        if (!err) {
+          err = document.createElement('div');
+          err.className = 'error-msg';
+          parent.appendChild(err);
+        }
+        err.textContent = message;
+      }
+      const clear = () => {
+        inputEl.classList.remove('input-error');
+        parent?.querySelector('.error-msg')?.remove();
+        inputEl.removeEventListener('input', clear);
+        inputEl.removeEventListener('change', clear);
+      };
+      inputEl.addEventListener('input', clear);
+      inputEl.addEventListener('change', clear);
+    }
+
+    function clearAllErrors(formEl) {
+      formEl.querySelectorAll('.input-error').forEach(el => el.classList.remove('input-error'));
+      formEl.querySelectorAll('.error-msg').forEach(el => el.remove());
+    }
+
+    // =========================================================================
+    // 3. HELPERS
+    // =========================================================================
+    function formatMoney(amount, includeSign = false) {
+      const sym = (CURRENCIES[state.currency] || CURRENCIES.PHP).symbol;
+      const num = Number(amount) || 0;
+      const absStr = Math.abs(num).toLocaleString('en-US', {
+        minimumFractionDigits: state.currency === 'JPY' ? 0 : 2,
+        maximumFractionDigits: state.currency === 'JPY' ? 0 : 2,
+      });
+      if (num < 0) return `-${sym}${absStr}`;
+      if (includeSign && num > 0) return `+${sym}${absStr}`;
+      return `${sym}${absStr}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getCategoryInfo(group, catId) {
+      const list = state.categories[group] || state.categories.expense;
+      return list.find(c => c.id === catId) || { id: catId, name: catId, color: '#64748b' };
+    }
+
+    function getAccount(accId) {
+      return state.accounts.find(a => a.id === accId) || null;
+    }
+
+    function daysUntil(dateStr) {
+      const today = new Date(TODAY_STR + 'T00:00:00');
+      const target = new Date(dateStr + 'T00:00:00');
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function advanceBillDate(bill) {
+      const d = new Date(bill.dueDate + 'T00:00:00');
+      if (bill.frequency === 'weekly') {
+        d.setDate(d.getDate() + 7);
+      } else if (bill.frequency === 'monthly') {
+        d.setMonth(d.getMonth() + 1);
+      } else if (bill.frequency === 'quarterly') {
+        d.setMonth(d.getMonth() + 3);
+      } else if (bill.frequency === 'yearly') {
+        d.setFullYear(d.getFullYear() + 1);
+      } else if (bill.frequency === 'installment') {
+        if (bill.installmentUnit === 'weeks') {
+          d.setDate(d.getDate() + 7);
+        } else {
+          const targetDay = Number(bill.installmentDay) || d.getDate();
+          d.setMonth(d.getMonth() + 1, 1);
+          const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+          d.setDate(Math.min(targetDay, maxDay));
+        }
+      }
+      return d.toISOString().slice(0, 10);
+    }
+
+    function computeTotals() {
+      let assets = 0, liabilities = 0;
+      state.accounts.forEach(a => {
+        if (a.type === 'asset') assets += Number(a.balance) || 0;
+        else liabilities += Number(a.balance) || 0;
+      });
+      const netWorth = assets - liabilities;
+      const monthPrefix = TODAY_STR.slice(0, 7);
+      let monthIncome = 0, monthExpense = 0;
+      state.transactions.forEach(tx => {
+        if (tx.date && tx.date.startsWith(monthPrefix)) {
+          if (tx.type === 'income') monthIncome += Number(tx.amount) || 0;
+          else monthExpense += Number(tx.amount) || 0;
+        }
+      });
+      const upcomingBills = state.bills.filter(b => b.status !== 'paid');
+      const dueSoonTotal = upcomingBills.filter(b => daysUntil(b.dueDate) <= 14).reduce((s, b) => s + (Number(b.amount) || 0), 0);
+      return { assets, liabilities, netWorth, monthIncome, monthExpense, dueSoonTotal };
+    }
+
+    function showToast(message, tone = 'success') {
+      if (tone === 'success') playFeedback('success');
+      else if (tone === 'error') playFeedback('error');
+      const container = document.getElementById('toast-container');
+      const cls = tone === 'error'
+        ? 'bg-rose-600/95 text-white'
+        : tone === 'info'
+          ? 'bg-slate-800/95 text-white'
+          : 'bg-emerald-600/95 dark:bg-purple-600/95 text-white';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto backdrop-blur-md px-3.5 py-2.5 rounded-xl shadow-lg text-xs font-medium animate-view-enter ${cls}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2500);
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION & MODALS
+    // =========================================================================
+    const NAV_ITEMS = [
+      { id: 'overview', label: 'Overview', icon: 'layout-dashboard' },
+      { id: 'transactions', label: 'Transactions', icon: 'arrow-left-right' },
+      { id: 'bills', label: 'Bills', icon: 'calendar-clock' },
+      { id: 'wallets', label: 'Wallets & Goals', icon: 'wallet' },
+      { id: 'settings', label: 'Settings', icon: 'sliders-horizontal' },
+    ];
+
+    function renderNavigation() {
+      const renderList = (id, closeDrawer) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.innerHTML = NAV_ITEMS.map(item => {
+          const active = state.activeView === item.id;
+          return `
+            <button data-nav="${item.id}" data-tour="nav-${item.id}" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition ${
+              active
+                ? 'bg-emerald-500/15 text-emerald-700 dark:bg-purple-500/25 dark:text-purple-200 font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-purple-900/25'
+            }">
+              <i data-lucide="${item.icon}" class="w-3.5 h-3.5 ${active ? 'text-emerald-600 dark:text-purple-300' : 'text-slate-400'}"></i>
+              <span>${item.label}</span>
+            </button>
+          `;
+        }).join('');
+        el.querySelectorAll('button[data-nav]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeView = btn.dataset.nav;
+            saveState();
+            if (closeDrawer) document.getElementById('mobile-nav-drawer').classList.add('hidden');
+            renderApp(true);
+          });
+        });
+      };
+
+      renderList('desktop-nav-links', false);
+      renderList('mobile-nav-links', true);
+
+      const cur = NAV_ITEMS.find(n => n.id === state.activeView) || NAV_ITEMS[0];
+      document.getElementById('view-title').textContent = cur.label;
+
+      const totals = computeTotals();
+      document.getElementById('sidebar-networth-value').textContent = formatMoney(totals.netWorth);
+      document.getElementById('sidebar-wallet-count').textContent = state.accounts.length;
+    }
+
+    function openModal(title, htmlContent, onMount) {
+      document.getElementById('modal-title').textContent = title;
+      const body = document.getElementById('modal-body');
+      body.innerHTML = htmlContent;
+      const panel = document.getElementById('modal-panel');
+      panel.classList.remove('animate-modal-spring');
+      void panel.offsetWidth;
+      panel.classList.add('animate-modal-spring');
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+      lucide.createIcons();
+      if (onMount) onMount(body);
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+      document.getElementById('modal-body').innerHTML = '';
+    }
+
+    // =========================================================================
+    // 5. WALLET / APP PICKER MODAL
+    // =========================================================================
+    function openWalletModal(existing = null) {
+      const isEdit = !!existing;
+      const acc = existing || { name: '', type: 'asset', subtype: 'E-Wallet', balance: '', iconId: 'gcash', color: '#007DFE' };
+
+      openModal(isEdit ? 'Edit Wallet' : 'Add Wallet or App', `
+        <form id="wallet-form" novalidate class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">Search Installed Finance Apps</label>
+            <input id="app-search-input" type="text" placeholder="Search GCash, Maya, BPI, SeaBank, Wise..." class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" />
+            <div id="app-picker-grid" class="grid grid-cols-4 gap-1.5 mt-2 max-h-36 overflow-y-auto pr-1"></div>
+          </div>
+
+          <input type="hidden" name="iconId" id="wallet-icon-id" value="${escapeHtml(acc.iconId || 'gcash')}" />
+          <input type="hidden" name="color" id="wallet-color" value="${escapeHtml(acc.color || '#007DFE')}" />
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Custom Wallet Name</label>
+              <input type="text" name="name" id="wallet-name-input" value="${escapeHtml(acc.name)}" placeholder="e.g. Main GCash" class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Balance</label>
+              <input type="number" step="0.01" name="balance" value="${acc.balance}" placeholder="0.00" class="w-full rounded-xl px-3 py-1.5 text-xs tabular-nums glass-input" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Type</label>
+              <select name="type" class="w-full rounded-xl px-2.5 py-1.5 text-xs glass-input">
+                <option value="asset" ${acc.type === 'asset' ? 'selected' : ''}>Asset (Owned)</option>
+                <option value="liability" ${acc.type === 'liability' ? 'selected' : ''}>Liability (Debt/Card)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Label / Subtype</label>
+              <input type="text" name="subtype" id="wallet-subtype-input" value="${escapeHtml(acc.subtype)}" placeholder="E-Wallet, Bank..." class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" id="cancel-modal-btn" class="px-3.5 py-1.5 rounded-xl glass-btn-soft text-xs font-medium">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold">${isEdit ? 'Save Wallet' : 'Add Wallet'}</button>
+          </div>
+        </form>
+      `, (body) => {
+        const grid = body.querySelector('#app-picker-grid');
+        const searchInp = body.querySelector('#app-search-input');
+        const nameInp = body.querySelector('#wallet-name-input');
+        const subInp = body.querySelector('#wallet-subtype-input');
+        const iconInp = body.querySelector('#wallet-icon-id');
+        const colorInp = body.querySelector('#wallet-color');
+
+        const renderApps = (q = '') => {
+          const list = FINANCE_APPS.filter(a => a.name.toLowerCase().includes(q.toLowerCase()) || a.subtype.toLowerCase().includes(q.toLowerCase()));
+          grid.innerHTML = list.map(a => {
+            const sel = iconInp.value === a.id;
+            return `
+              <button type="button" data-pick-app="${a.id}" class="p-1.5 rounded-xl flex flex-col items-center gap-1 text-center border transition ${
+                sel ? 'border-emerald-500 dark:border-purple-400 bg-emerald-500/10 dark:bg-purple-500/20' : 'border-transparent glass-btn-soft'
+              }">
+                ${renderAppBadge(a.id, a.color, 'w-6 h-6 text-[9px]')}
+                <span class="text-[10px] font-medium truncate w-full">${escapeHtml(a.name)}</span>
+              </button>
+            `;
+          }).join('');
+
+          grid.querySelectorAll('button[data-pick-app]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const picked = FINANCE_APPS.find(a => a.id === btn.dataset.pickApp);
+              if (!picked) return;
+              iconInp.value = picked.id;
+              colorInp.value = picked.color;
+              if (!nameInp.value.trim() || FINANCE_APPS.some(x => x.name === nameInp.value.trim())) {
+                nameInp.value = picked.name;
+              }
+              subInp.value = picked.subtype;
+              if (picked.id === 'card') body.querySelector('[name="type"]').value = 'liability';
+              renderApps(searchInp.value);
+            });
+          });
+        };
+
+        renderApps();
+        searchInp.addEventListener('input', (e) => renderApps(e.target.value));
+        body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+
+        body.querySelector('#wallet-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          clearAllErrors(e.target);
+          const balEl = e.target.querySelector('[name="balance"]');
+          const typeVal = e.target.querySelector('[name="type"]').value;
+          const bal = balEl.value.trim() === '' ? 0 : parseStrictNumber(balEl.value);
+          let ok = true;
+          if (!nameInp.value.trim()) { triggerInputError(nameInp, 'Wallet name required'); ok = false; }
+          if (isNaN(bal)) { triggerInputError(balEl, 'Enter a valid number'); ok = false; }
+          else if (bal < 0) { triggerInputError(balEl, 'Balance cannot be negative'); ok = false; }
+          if (!ok) return;
+
+          const fd = new FormData(e.target);
+          const payload = {
+            id: isEdit ? existing.id : 'acc_' + Date.now(),
+            name: fd.get('name').trim(),
+            type: typeVal,
+            subtype: fd.get('subtype').trim() || 'Wallet',
+            balance: bal,
+            iconId: fd.get('iconId'),
+            color: fd.get('color'),
+          };
+          if (isEdit) {
+            const idx = state.accounts.findIndex(x => x.id === existing.id);
+            if (idx !== -1) state.accounts[idx] = payload;
+            showToast('Wallet updated');
+          } else {
+            state.accounts.push(payload);
+            showToast(`Added ${payload.name}`);
+          }
+          saveState(); closeModal(); renderApp(false);
+          checkDueBillNotifications(false);
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6. TRANSACTION & BILL MODALS (WITH NEGATIVE BALANCE GUARD & INSTALLMENTS)
+    // =========================================================================
+    function applyTransactionToAccount(tx, reverse = false) {
+      const acc = getAccount(tx.accountId);
+      if (!acc) return;
+      const amt = Number(tx.amount) || 0;
+      const f = reverse ? -1 : 1;
+      if (acc.type === 'asset') acc.balance += (tx.type === 'income' ? amt : -amt) * f;
+      else acc.balance += (tx.type === 'expense' ? amt : -amt) * f;
+    }
+
+    function openTransactionModal(existingTx = null) {
+      if (state.accounts.length === 0) {
+        showToast('Add a wallet first so you can track balances', 'info');
+        openWalletModal();
+        return;
+      }
+      const isEdit = !!existingTx;
+      const tx = existingTx || {
+        date: TODAY_STR, type: 'expense',
+        category: state.categories.expense[0]?.id || 'other',
+        accountId: state.accounts[0]?.id || '',
+        amount: '', description: '', notes: '',
+      };
+
+      const catOpts = (t, sel) => (state.categories[t] || [])
+        .map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+      const accOpts = state.accounts
+        .map(a => `<option value="${a.id}" ${a.id === tx.accountId ? 'selected' : ''}>${escapeHtml(a.name)} (${formatMoney(a.balance)})</option>`).join('');
+
+      openModal(isEdit ? 'Edit Transaction' : 'Log Money', `
+        <form id="tx-form" novalidate class="space-y-3">
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl glass-input">
+            <button type="button" data-tx-type="expense" class="py-1.5 rounded-lg text-xs font-semibold ${tx.type === 'expense' ? 'bg-rose-500 text-white' : 'text-slate-600 dark:text-slate-300'}">Expense</button>
+            <button type="button" data-tx-type="income" class="py-1.5 rounded-lg text-xs font-semibold ${tx.type === 'income' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300'}">Income</button>
+          </div>
+          <input type="hidden" name="type" id="tx-type-input" value="${tx.type}" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Amount</label>
+              <input type="number" step="0.01" name="amount" value="${tx.amount}" placeholder="0.00" class="w-full rounded-xl px-3 py-1.5 text-xs tabular-nums glass-input" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Date</label>
+              <input type="date" name="date" value="${tx.date}" class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Description</label>
+            <input type="text" name="description" value="${escapeHtml(tx.description)}" placeholder="What was this for?" class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Category</label>
+              <select name="category" id="tx-category-select" class="w-full rounded-xl px-2.5 py-1.5 text-xs glass-input">${catOpts(tx.type, tx.category)}</select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Wallet</label>
+              <select name="accountId" class="w-full rounded-xl px-2.5 py-1.5 text-xs glass-input">${accOpts}</select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" id="cancel-modal-btn" class="px-3.5 py-1.5 rounded-xl glass-btn-soft text-xs font-medium">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold">${isEdit ? 'Save' : 'Record'}</button>
+          </div>
+        </form>
+      `, (body) => {
+        body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+        const typeInp = body.querySelector('#tx-type-input');
+        const catSel = body.querySelector('#tx-category-select');
+        body.querySelectorAll('button[data-tx-type]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const nt = btn.dataset.txType;
+            typeInp.value = nt;
+            body.querySelectorAll('button[data-tx-type]').forEach(b => {
+              b.className = `py-1.5 rounded-lg text-xs font-semibold ${b.dataset.txType === nt ? (nt === 'expense' ? 'bg-rose-500 text-white' : 'bg-emerald-600 text-white') : 'text-slate-600 dark:text-slate-300'}`;
+            });
+            catSel.innerHTML = catOpts(nt, state.categories[nt][0]?.id);
+          });
+        });
+
+        body.querySelector('#tx-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          clearAllErrors(e.target);
+          const amtEl = e.target.querySelector('[name="amount"]');
+          const dateEl = e.target.querySelector('[name="date"]');
+          const descEl = e.target.querySelector('[name="description"]');
+          const accId = e.target.querySelector('[name="accountId"]').value;
+          const txType = typeInp.value;
+          const amt = parseStrictNumber(amtEl.value);
+
+          let ok = true;
+          if (isNaN(amt) || amt <= 0) { triggerInputError(amtEl, 'Enter amount > 0'); ok = false; }
+          if (!dateEl.value) { triggerInputError(dateEl, 'Select a date'); ok = false; }
+          if (!descEl.value.trim()) { triggerInputError(descEl, 'Description required'); ok = false; }
+
+          // Negative wallet balance guard for asset wallets
+          const acc = getAccount(accId);
+          if (ok && txType === 'expense' && acc && acc.type === 'asset') {
+            const available = acc.balance + (isEdit && existingTx.accountId === accId && existingTx.type === 'expense' ? Number(existingTx.amount) : 0);
+            if (amt > available) {
+              triggerInputError(amtEl, `Insufficient balance in ${acc.name} (${formatMoney(available)})`);
+              ok = false;
+            }
+          }
+          if (!ok) return;
+
+          const fd = new FormData(e.target);
+          const payload = {
+            id: isEdit ? existingTx.id : 'tx_' + Date.now(),
+            type: txType, amount: amt, date: fd.get('date'),
+            description: fd.get('description').trim(), category: fd.get('category'),
+            accountId: accId, notes: '',
+          };
+          if (isEdit) {
+            applyTransactionToAccount(existingTx, true);
+            const i = state.transactions.findIndex(t => t.id === existingTx.id);
+            if (i !== -1) state.transactions[i] = payload;
+            applyTransactionToAccount(payload, false);
+            showToast('Updated');
+          } else {
+            state.transactions.unshift(payload);
+            applyTransactionToAccount(payload, false);
+            if (txType === 'income') showIncomeCelebration(amt, acc?.name);
+            else showExpenseAnimation(amt, acc?.name);
+          }
+          saveState(); closeModal(); renderApp(false);
+        });
+      });
+    }
+
+    function openBillModal(existing = null) {
+      const isEdit = !!existing;
+      const b = existing || {
+        name: '', amount: '', dueDate: TODAY_STR, frequency: 'monthly',
+        billType: state.categories.bill[0]?.id || 'utilities',
+        accountId: state.accounts[0]?.id || '', autopay: false,
+        installmentUnit: 'months', installmentTotal: 6, installmentPaid: 0, installmentDay: 15,
+      };
+      const billOpts = state.categories.bill
+        .map(c => `<option value="${c.id}" ${c.id === b.billType ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')
+        + `<option value="__custom__">+ Custom Bill Type...</option>`;
+      const accOpts = state.accounts.length
+        ? state.accounts.map(a => `<option value="${a.id}" ${a.id === b.accountId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')
+        : '<option value="">No wallet yet</option>';
+
+      openModal(isEdit ? 'Edit Bill' : 'Add Bill / Installment', `
+        <form id="bill-form" novalidate class="space-y-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Bill Name</label>
+            <input type="text" name="name" value="${escapeHtml(b.name)}" placeholder="e.g. CEPALCO, Phone Installment, Rent..." class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Amount per Payment</label>
+              <input type="number" step="0.01" name="amount" value="${b.amount}" placeholder="0.00" class="w-full rounded-xl px-3 py-1.5 text-xs tabular-nums glass-input" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Next Due Date</label>
+              <input type="date" name="dueDate" value="${b.dueDate}" class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Kind of Bill</label>
+              <select name="billType" id="bill-type-select" class="w-full rounded-xl px-2.5 py-1.5 text-xs glass-input">${billOpts}</select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Schedule / Frequency</label>
+              <select name="frequency" id="bill-freq-select" class="w-full rounded-xl px-2.5 py-1.5 text-xs glass-input">
+                <option value="monthly" ${b.frequency === 'monthly' ? 'selected' : ''}>Monthly</option>
+                <option value="weekly" ${b.frequency === 'weekly' ? 'selected' : ''}>Weekly</option>
+                <option value="installment" ${b.frequency === 'installment' ? 'selected' : ''}>Installment Plan</option>
+                <option value="quarterly" ${b.frequency === 'quarterly' ? 'selected' : ''}>Quarterly</option>
+                <option value="yearly" ${b.frequency === 'yearly' ? 'selected' : ''}>Yearly</option>
+                <option value="one-time" ${b.frequency === 'one-time' ? 'selected' : ''}>One-Time</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Installment Options -->
+          <div id="installment-fields" class="${b.frequency === 'installment' ? '' : 'hidden'} p-3 rounded-xl glass-panel space-y-2.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-purple-300">Installment Details</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Unit</label>
+                <select name="installmentUnit" id="inst-unit-select" class="w-full rounded-lg px-2 py-1 text-xs glass-input">
+                  <option value="months" ${b.installmentUnit !== 'weeks' ? 'selected' : ''}>Months</option>
+                  <option value="weeks" ${b.installmentUnit === 'weeks' ? 'selected' : ''}>Weeks</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Total Terms</label>
+                <input type="number" min="1" name="installmentTotal" value="${b.installmentTotal || 6}" class="w-full rounded-lg px-2 py-1 text-xs tabular-nums glass-input" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Paid So Far</label>
+                <input type="number" min="0" name="installmentPaid" value="${b.installmentPaid || 0}" class="w-full rounded-lg px-2 py-1 text-xs tabular-nums glass-input" />
+              </div>
+            </div>
+            <div id="inst-day-month-wrap" class="${b.installmentUnit === 'weeks' ? 'hidden' : ''}">
+              <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Day of Month to Pay (1–31)</label>
+              <input type="number" min="1" max="31" name="installmentMonthDay" value="${b.installmentUnit !== 'weeks' ? (b.installmentDay || 15) : 15}" class="w-full rounded-lg px-2.5 py-1 text-xs tabular-nums glass-input" />
+            </div>
+            <div id="inst-day-week-wrap" class="${b.installmentUnit === 'weeks' ? '' : 'hidden'}">
+              <label class="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Day of Week to Pay</label>
+              <select name="installmentWeekDay" class="w-full rounded-lg px-2.5 py-1 text-xs glass-input">
+                ${WEEKDAYS.map((d, i) => `<option value="${i}" ${Number(b.installmentDay) === i ? 'selected' : ''}>Every ${d}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div id="custom-bill-type-wrap" class="hidden">
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">New Custom Bill Type</label>
+            <input type="text" name="customType" placeholder="e.g. Tuition, HOA Dues..." class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Pay From Wallet</label>
+            <select name="accountId" class="w-full rounded-xl px-2.5 py-1.5 text-xs glass-input">${accOpts}</select>
+          </div>
+          <label class="flex items-center gap-2 text-xs cursor-pointer">
+            <input type="checkbox" name="autopay" ${b.autopay ? 'checked' : ''} class="rounded text-emerald-600 dark:text-purple-600" />
+            <span>Auto-pay enabled</span>
+          </label>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" id="cancel-modal-btn" class="px-3.5 py-1.5 rounded-xl glass-btn-soft text-xs font-medium">Cancel</button>
+            <button type="submit" class="px-4 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold">${isEdit ? 'Save' : 'Add Bill'}</button>
+          </div>
+        </form>
+      `, (body) => {
+        body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+        const typeSel = body.querySelector('#bill-type-select');
+        const customWrap = body.querySelector('#custom-bill-type-wrap');
+        const freqSel = body.querySelector('#bill-freq-select');
+        const instFields = body.querySelector('#installment-fields');
+        const instUnitSel = body.querySelector('#inst-unit-select');
+        const monthDayWrap = body.querySelector('#inst-day-month-wrap');
+        const weekDayWrap = body.querySelector('#inst-day-week-wrap');
+
+        typeSel.addEventListener('change', () => customWrap.classList.toggle('hidden', typeSel.value !== '__custom__'));
+        freqSel.addEventListener('change', () => instFields.classList.toggle('hidden', freqSel.value !== 'installment'));
+        instUnitSel.addEventListener('change', () => {
+          const isW = instUnitSel.value === 'weeks';
+          monthDayWrap.classList.toggle('hidden', isW);
+          weekDayWrap.classList.toggle('hidden', !isW);
+        });
+
+        body.querySelector('#bill-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          clearAllErrors(e.target);
+          const nameEl = e.target.querySelector('[name="name"]');
+          const amtEl = e.target.querySelector('[name="amount"]');
+          const dueEl = e.target.querySelector('[name="dueDate"]');
+          const customEl = e.target.querySelector('[name="customType"]');
+          const totalEl = e.target.querySelector('[name="installmentTotal"]');
+          const paidEl = e.target.querySelector('[name="installmentPaid"]');
+          const mDayEl = e.target.querySelector('[name="installmentMonthDay"]');
+
+          const amt = parseStrictNumber(amtEl.value);
+          let ok = true;
+          if (!nameEl.value.trim()) { triggerInputError(nameEl, 'Bill name required'); ok = false; }
+          if (isNaN(amt) || amt <= 0) { triggerInputError(amtEl, 'Enter amount > 0'); ok = false; }
+          if (!dueEl.value) { triggerInputError(dueEl, 'Select due date'); ok = false; }
+          if (typeSel.value === '__custom__' && !customEl.value.trim()) { triggerInputError(customEl, 'Enter custom type'); ok = false; }
+
+          let instTotal = 1, instPaid = 0, instDay = 15;
+          if (freqSel.value === 'installment') {
+            instTotal = parseStrictNumber(totalEl.value);
+            instPaid = parseStrictNumber(paidEl.value);
+            if (isNaN(instTotal) || instTotal < 1 || !Number.isInteger(instTotal)) { triggerInputError(totalEl, 'Whole # >= 1'); ok = false; }
+            if (isNaN(instPaid) || instPaid < 0 || !Number.isInteger(instPaid)) { triggerInputError(paidEl, 'Whole # >= 0'); ok = false; }
+            else if (!isNaN(instTotal) && instPaid > instTotal) { triggerInputError(paidEl, 'Cannot exceed total'); ok = false; }
+            if (instUnitSel.value === 'months') {
+              instDay = parseStrictNumber(mDayEl.value);
+              if (isNaN(instDay) || instDay < 1 || instDay > 31 || !Number.isInteger(instDay)) { triggerInputError(mDayEl, 'Day 1–31'); ok = false; }
+            } else {
+              instDay = Number(e.target.querySelector('[name="installmentWeekDay"]').value);
+            }
+          }
+          if (!ok) return;
+
+          const fd = new FormData(e.target);
+          let billTypeId = fd.get('billType');
+          if (billTypeId === '__custom__') {
+            billTypeId = 'bill_' + Date.now();
+            state.categories.bill.push({ id: billTypeId, name: customEl.value.trim(), color: '#8b5cf6' });
+          }
+
+          const payload = {
+            id: isEdit ? existing.id : 'bill_' + Date.now(),
+            name: fd.get('name').trim(),
+            amount: amt,
+            dueDate: fd.get('dueDate'),
+            frequency: freqSel.value,
+            billType: billTypeId,
+            accountId: fd.get('accountId'),
+            autopay: fd.get('autopay') === 'on',
+            status: (freqSel.value === 'installment' && instPaid >= instTotal) ? 'paid' : (isEdit ? existing.status : 'upcoming'),
+            installmentUnit: instUnitSel.value,
+            installmentTotal: instTotal,
+            installmentPaid: instPaid,
+            installmentDay: instDay,
+          };
+          if (isEdit) {
+            const i = state.bills.findIndex(x => x.id === existing.id);
+            if (i !== -1) state.bills[i] = payload;
+            showToast('Bill updated');
+          } else {
+            state.bills.push(payload);
+            showToast('Bill added');
+          }
+          saveState(); closeModal(); renderApp(false);
+        });
+      });
+    }
+
+    function markBillPaid(billId) {
+      const bill = state.bills.find(b => b.id === billId);
+      if (!bill) return;
+      const amt = Number(bill.amount) || 0;
+      const acc = getAccount(bill.accountId || state.accounts[0]?.id || '');
+
+      if (acc && acc.type === 'asset' && amt > acc.balance) {
+        showToast(`Insufficient balance in ${acc.name} (${formatMoney(acc.balance)})`, 'error');
+        return;
+      }
+
+      const tx = {
+        id: 'tx_' + Date.now(),
+        date: TODAY_STR,
+        type: 'expense',
+        category: bill.billType || 'other',
+        accountId: acc?.id || '',
+        amount: amt,
+        description: `Paid: ${bill.name}`,
+        notes: 'Bill',
+      };
+      state.transactions.unshift(tx);
+      applyTransactionToAccount(tx, false);
+
+      if (bill.frequency === 'one-time') {
+        bill.status = 'paid';
+      } else if (bill.frequency === 'installment') {
+        bill.installmentPaid = (Number(bill.installmentPaid) || 0) + 1;
+        if (bill.installmentPaid >= (Number(bill.installmentTotal) || 1)) {
+          bill.status = 'paid';
+        } else {
+          bill.dueDate = advanceBillDate(bill);
+          bill.status = 'upcoming';
+        }
+      } else {
+        bill.dueDate = advanceBillDate(bill);
+        bill.status = 'upcoming';
+      }
+      saveState();
+      showExpenseAnimation(amt, acc?.name || bill.name);
+      renderApp(false);
+    }
+
+    function formatBillSchedule(b) {
+      if (b.frequency !== 'installment') return b.frequency;
+      const paid = Number(b.installmentPaid) || 0;
+      const total = Number(b.installmentTotal) || 1;
+      const unit = b.installmentUnit === 'weeks' ? 'wk' : 'mo';
+      const dayLabel = b.installmentUnit === 'weeks'
+        ? WEEKDAYS[Number(b.installmentDay) || 0]
+        : `Day ${b.installmentDay}`;
+      return `${paid}/${total} ${unit} · ${dayLabel}`;
+    }
+
+    // =========================================================================
+    // 7. VIEW RENDERERS
+    // =========================================================================
+    function destroyCharts() {
+      Object.values(chartInstances).forEach(ch => ch?.destroy?.());
+      chartInstances = {};
+    }
+
+    function renderOverview(container) {
+      const totals = computeTotals();
+      const dueSoonList = state.notificationsEnabled ? getDueSoonBills(state.notifyDaysBefore) : [];
+      const dueBannerHtml = dueSoonList.length ? `
+        <div class="glass-card rounded-2xl px-3.5 py-2.5 border border-amber-400/50 dark:border-amber-400/35 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-7 h-7 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <i data-lucide="bell-ring" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-amber-700 dark:text-amber-300">${dueSoonList.length} Bill${dueSoonList.length > 1 ? 's' : ''} Almost Due</div>
+              <div class="text-[11px] text-slate-600 dark:text-slate-300 truncate">${dueSoonList.slice(0, 2).map(({ bill, diffDays }) => `${escapeHtml(bill.name)} (${diffDays < 0 ? 'Overdue' : diffDays === 0 ? 'Today' : diffDays + 'd'})`).join(' · ')}</div>
+            </div>
+          </div>
+          <button data-goto="bills" class="px-2.5 py-1 rounded-lg glass-btn-soft text-[11px] font-semibold">Review Bills</button>
+        </div>
+      ` : '';
+      const upcomingBills = [...state.bills].filter(b => b.status !== 'paid').sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 4);
+      const recentTx = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+
+      const catOpts = (t) => (state.categories[t] || []).map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      const accOpts = state.accounts.length
+        ? state.accounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('')
+        : '<option value="">Add a wallet first</option>';
+
+      container.innerHTML = `
+        ${dueBannerHtml}
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div class="glass-card rounded-2xl p-3 flex flex-col justify-between min-w-0">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Net Balance</span>
+            <div class="text-lg sm:text-xl font-bold tabular-nums mt-1 truncate">${formatMoney(totals.netWorth)}</div>
+          </div>
+          <div class="glass-card rounded-2xl p-3 flex flex-col justify-between min-w-0">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Income (Dec)</span>
+            <div class="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums mt-1 truncate">${formatMoney(totals.monthIncome)}</div>
+          </div>
+          <div class="glass-card rounded-2xl p-3 flex flex-col justify-between min-w-0">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Spent (Dec)</span>
+            <div class="text-lg sm:text-xl font-bold tabular-nums mt-1 truncate">${formatMoney(totals.monthExpense)}</div>
+          </div>
+          <div class="glass-card rounded-2xl p-3 flex flex-col justify-between min-w-0">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bills Due</span>
+            <div class="text-lg sm:text-xl font-bold text-amber-600 dark:text-amber-400 tabular-nums mt-1 truncate">${formatMoney(totals.dueSoonTotal)}</div>
+          </div>
+        </div>
+
+        <div data-tour="wallets" class="glass-card rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold">Your Wallets &amp; Apps</span>
+            <button data-action="add-wallet" class="px-2.5 py-1 rounded-lg glass-btn-soft text-[11px] font-semibold">+ Add Wallet</button>
+          </div>
+          ${state.accounts.length === 0 ? `
+            <div class="py-1.5 text-xs text-slate-500 dark:text-slate-400">No wallets yet. Add GCash, Maya, a bank, or cash to begin.</div>
+          ` : `
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              ${state.accounts.map(a => `
+                <div class="p-2 rounded-xl glass-panel flex items-center gap-2 min-w-0">
+                  ${renderAppBadge(a.iconId, a.color, 'w-7 h-7 text-[10px]')}
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold truncate">${escapeHtml(a.name)}</div>
+                    <div class="text-[11px] font-bold tabular-nums truncate ${a.type === 'liability' ? 'text-rose-500' : ''}">${a.type === 'liability' ? '-' : ''}${formatMoney(a.balance)}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <div data-tour="quick-record" class="glass-card rounded-2xl p-3.5 space-y-2.5 min-w-0">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider">Quick Recorder</h3>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:bg-purple-500/25 dark:text-purple-200">Instant</span>
+            </div>
+            <form id="ov-quick-form" novalidate class="space-y-2">
+              <div class="grid grid-cols-2 gap-1 p-0.5 rounded-xl glass-input">
+                <button type="button" data-qr-type="expense" class="py-1 rounded-lg text-[11px] font-semibold bg-rose-500 text-white">Expense</button>
+                <button type="button" data-qr-type="income" class="py-1 rounded-lg text-[11px] font-semibold text-slate-600 dark:text-slate-300">Income</button>
+              </div>
+              <input type="hidden" name="type" id="ov-qr-type" value="expense" />
+              <div class="grid grid-cols-2 gap-2">
+                <div><input type="number" step="0.01" name="amount" placeholder="Amount" class="w-full rounded-xl px-2.5 py-1.5 text-xs tabular-nums glass-input" /></div>
+                <div><input type="text" name="description" placeholder="Note / item" class="w-full rounded-xl px-2.5 py-1.5 text-xs glass-input" /></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <select name="category" id="ov-qr-cat" class="w-full rounded-xl px-2 py-1.5 text-xs glass-input">${catOpts('expense')}</select>
+                <select name="accountId" class="w-full rounded-xl px-2 py-1.5 text-xs glass-input">${accOpts}</select>
+              </div>
+              <button type="submit" class="w-full py-1.5 rounded-xl glass-btn-primary text-xs font-semibold">Record</button>
+            </form>
+          </div>
+
+          <div data-tour="bills" class="glass-card rounded-2xl p-3.5 space-y-2 min-w-0">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider">Upcoming Bills</h3>
+              <button data-goto="bills" class="text-[11px] font-semibold text-emerald-600 dark:text-purple-300">All →</button>
+            </div>
+            ${upcomingBills.length === 0 ? `
+              <div class="py-6 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+                <p>No bills scheduled.</p>
+                <button data-action="add-bill" class="px-3 py-1 rounded-lg glass-btn-soft text-[11px] font-semibold">+ Add a Bill</button>
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-200/40 dark:divide-purple-500/15">
+                ${upcomingBills.map(b => `
+                  <div class="py-2 flex items-center justify-between gap-2 min-w-0">
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold truncate">${escapeHtml(b.name)}</div>
+                      <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${b.dueDate} · ${escapeHtml(formatBillSchedule(b))}</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="text-xs font-bold tabular-nums">${formatMoney(b.amount)}</span>
+                      <button data-pay-bill="${b.id}" class="px-2 py-0.5 rounded-lg glass-btn-soft text-[11px] font-semibold">Pay</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="glass-card rounded-2xl p-3.5 space-y-2 min-w-0">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider">Recent Activity</h3>
+              <button data-goto="transactions" class="text-[11px] font-semibold text-emerald-600 dark:text-purple-300">Ledger →</button>
+            </div>
+            ${recentTx.length === 0 ? `
+              <div class="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                No transactions yet. Use Quick Recorder to log your first entry.
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-200/40 dark:divide-purple-500/15">
+                ${recentTx.map(tx => `
+                  <div class="py-2 flex items-center justify-between gap-2 min-w-0">
+                    <div class="min-w-0">
+                      <div class="text-xs font-medium truncate">${escapeHtml(tx.description)}</div>
+                      <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${tx.date} · ${escapeHtml(getCategoryInfo(tx.type, tx.category).name)}</div>
+                    </div>
+                    <span class="text-xs font-bold tabular-nums shrink-0 ${tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}">
+                      ${tx.type === 'income' ? '+' : '-'}${formatMoney(tx.amount)}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider">Cash Flow Trend</h3>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Updates live as you log</span>
+          </div>
+          <div class="relative h-44">
+            <canvas id="cashflow-chart"></canvas>
+          </div>
+        </div>
+      `;
+
+      container.querySelectorAll('button[data-action="add-wallet"]').forEach(b => b.addEventListener('click', () => openWalletModal()));
+      container.querySelectorAll('button[data-action="add-bill"]').forEach(b => b.addEventListener('click', () => openBillModal()));
+      container.querySelectorAll('button[data-goto]').forEach(b => b.addEventListener('click', () => {
+        state.activeView = b.dataset.goto; saveState(); renderApp(true);
+      }));
+      container.querySelectorAll('button[data-pay-bill]').forEach(b => b.addEventListener('click', () => markBillPaid(b.dataset.payBill)));
+
+      const form = container.querySelector('#ov-quick-form');
+      const typeInp = form.querySelector('#ov-qr-type');
+      const catSel = form.querySelector('#ov-qr-cat');
+      form.querySelectorAll('button[data-qr-type]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const nt = btn.dataset.qrType;
+          typeInp.value = nt;
+          form.querySelectorAll('button[data-qr-type]').forEach(b => {
+            b.className = `py-1 rounded-lg text-[11px] font-semibold ${b.dataset.qrType === nt ? (nt === 'expense' ? 'bg-rose-500 text-white' : 'bg-emerald-600 text-white') : 'text-slate-600 dark:text-slate-300'}`;
+          });
+          catSel.innerHTML = catOpts(nt);
+        });
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearAllErrors(form);
+        if (state.accounts.length === 0) {
+          showToast('Add a wallet first', 'info');
+          openWalletModal();
+          return;
+        }
+        const amtEl = form.querySelector('[name="amount"]');
+        const descEl = form.querySelector('[name="description"]');
+        const accId = form.querySelector('[name="accountId"]').value;
+        const txType = typeInp.value;
+        const amt = parseStrictNumber(amtEl.value);
+
+        let ok = true;
+        if (isNaN(amt) || amt <= 0) { triggerInputError(amtEl, 'Enter > 0'); ok = false; }
+        if (!descEl.value.trim()) { triggerInputError(descEl, 'Required'); ok = false; }
+
+        const acc = getAccount(accId);
+        if (ok && txType === 'expense' && acc && acc.type === 'asset' && amt > acc.balance) {
+          triggerInputError(amtEl, `Exceeds ${acc.name} (${formatMoney(acc.balance)})`);
+          ok = false;
+        }
+        if (!ok) return;
+
+        const fd = new FormData(form);
+        const tx = {
+          id: 'tx_' + Date.now(), date: TODAY_STR, type: txType,
+          amount: amt, description: fd.get('description').trim(),
+          category: fd.get('category'), accountId: accId, notes: '',
+        };
+        state.transactions.unshift(tx);
+        applyTransactionToAccount(tx, false);
+        saveState();
+        if (txType === 'income') showIncomeCelebration(amt, acc?.name);
+        else showExpenseAnimation(amt, acc?.name);
+        renderApp(false);
+      });
+
+      renderCashflowChart();
+    }
+
+    function renderCashflowChart() {
+      const ctxEl = document.getElementById('cashflow-chart');
+      if (!ctxEl) return;
+      const isDark = state.theme === 'dark';
+      const tickColor = isDark ? '#cbd5e1' : '#475569';
+      const gridColor = isDark ? 'rgba(168, 85, 247, 0.14)' : 'rgba(148, 163, 184, 0.2)';
+      const months = ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'];
+      const labels = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const inc = months.map(m => state.transactions.filter(t => t.type === 'income' && t.date.startsWith(m)).reduce((s, t) => s + Number(t.amount), 0));
+      const exp = months.map(m => state.transactions.filter(t => t.type === 'expense' && t.date.startsWith(m)).reduce((s, t) => s + Number(t.amount), 0));
+
+      chartInstances.cashflow = new Chart(ctxEl, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Income', data: inc, backgroundColor: isDark ? '#34d399' : '#10b981', borderRadius: 6, barPercentage: 0.55 },
+            { label: 'Expenses', data: exp, backgroundColor: isDark ? '#a855f7' : '#6366f1', borderRadius: 6, barPercentage: 0.55 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          animation: { duration: 750, easing: 'easeOutQuart' },
+          plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 8, font: { size: 11 }, color: tickColor } } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } },
+            x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 10 } } },
+          },
+        },
+      });
+    }
+
+    function renderTransactions(container) {
+      const f = state.txFilter;
+      const filtered = [...state.transactions].filter(t => {
+        if (f.type !== 'all' && t.type !== f.type) return false;
+        if (f.account !== 'all' && t.accountId !== f.account) return false;
+        if (f.search && !t.description.toLowerCase().includes(f.search.toLowerCase())) return false;
+        return true;
+      }).sort((a, b) => b.date.localeCompare(a.date));
+
+      container.innerHTML = `
+        <div class="glass-card rounded-2xl p-3 flex flex-wrap gap-2 items-center">
+          <input id="tx-search-input" type="text" value="${escapeHtml(f.search)}" placeholder="Search transactions..." class="flex-1 min-w-[160px] rounded-xl px-3 py-1.5 text-xs glass-input" />
+          <select id="tx-type-filter" class="rounded-xl px-2.5 py-1.5 text-xs glass-input">
+            <option value="all" ${f.type === 'all' ? 'selected' : ''}>All Types</option>
+            <option value="expense" ${f.type === 'expense' ? 'selected' : ''}>Expense</option>
+            <option value="income" ${f.type === 'income' ? 'selected' : ''}>Income</option>
+          </select>
+          <select id="tx-acc-filter" class="rounded-xl px-2.5 py-1.5 text-xs glass-input">
+            <option value="all">All Wallets</option>
+            ${state.accounts.map(a => `<option value="${a.id}" ${f.account === a.id ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="glass-card rounded-2xl divide-y divide-slate-200/40 dark:divide-purple-500/15 overflow-hidden">
+          ${filtered.length === 0 ? `
+            <div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">No transactions recorded yet.</div>
+          ` : filtered.map(tx => {
+            const acc = getAccount(tx.accountId);
+            const cat = getCategoryInfo(tx.type, tx.category);
+            return `
+              <div class="p-3 flex items-center justify-between gap-2 hover:bg-white/30 dark:hover:bg-purple-900/20 transition min-w-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${renderAppBadge(acc?.iconId, acc?.color, 'w-7 h-7 text-[10px]')}
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold truncate">${escapeHtml(tx.description)}</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${tx.date} · ${escapeHtml(cat.name)} · ${escapeHtml(acc?.name || 'Wallet')}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs font-bold tabular-nums ${tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : ''}">${tx.type === 'income' ? '+' : '-'}${formatMoney(tx.amount)}</span>
+                  <button data-edit-tx="${tx.id}" class="p-1 rounded-lg glass-btn-soft"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                  <button data-del-tx="${tx.id}" class="p-1 rounded-lg glass-btn-danger"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      container.querySelector('#tx-search-input').addEventListener('input', (e) => {
+        state.txFilter.search = e.target.value; saveState(); renderApp(false);
+        const inp = document.getElementById('tx-search-input');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      });
+      container.querySelector('#tx-type-filter').addEventListener('change', (e) => { state.txFilter.type = e.target.value; saveState(); renderApp(false); });
+      container.querySelector('#tx-acc-filter').addEventListener('change', (e) => { state.txFilter.account = e.target.value; saveState(); renderApp(false); });
+      container.querySelectorAll('button[data-edit-tx]').forEach(b => b.addEventListener('click', () => {
+        const tx = state.transactions.find(t => t.id === b.dataset.editTx); if (tx) openTransactionModal(tx);
+      }));
+      container.querySelectorAll('button[data-del-tx]').forEach(b => b.addEventListener('click', () => {
+        const tx = state.transactions.find(t => t.id === b.dataset.delTx);
+        if (!tx) return;
+        applyTransactionToAccount(tx, true);
+        state.transactions = state.transactions.filter(t => t.id !== tx.id);
+        saveState(); showToast('Deleted', 'info'); renderApp(false);
+      }));
+    }
+
+    function renderBills(container) {
+      const bills = [...state.bills].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${bills.length === 0 ? `
+            <div class="md:col-span-2 glass-card rounded-2xl p-8 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
+              <p>No bills yet. Add monthly, weekly, or installment bills.</p>
+              <button id="empty-add-bill" class="px-3.5 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold">+ Add Bill</button>
+            </div>
+          ` : bills.map(b => {
+            const acc = getAccount(b.accountId);
+            const bt = getCategoryInfo('bill', b.billType);
+            return `
+              <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3 min-w-0">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold truncate">${escapeHtml(b.name)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-500/15">${b.status === 'paid' ? 'Paid' : b.dueDate}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(bt.name)} · ${escapeHtml(acc?.name || 'No wallet')} · ${escapeHtml(formatBillSchedule(b))}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs font-bold tabular-nums">${formatMoney(b.amount)}</span>
+                  ${b.status !== 'paid' ? `<button data-pay-bill="${b.id}" class="px-2.5 py-1 rounded-lg glass-btn-primary text-[11px] font-semibold">Pay</button>` : ''}
+                  <button data-edit-bill="${b.id}" class="p-1 rounded-lg glass-btn-soft"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                  <button data-del-bill="${b.id}" class="p-1 rounded-lg glass-btn-danger"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      container.querySelector('#empty-add-bill')?.addEventListener('click', () => openBillModal());
+      container.querySelectorAll('button[data-pay-bill]').forEach(b => b.addEventListener('click', () => markBillPaid(b.dataset.payBill)));
+      container.querySelectorAll('button[data-edit-bill]').forEach(b => b.addEventListener('click', () => {
+        const item = state.bills.find(x => x.id === b.dataset.editBill); if (item) openBillModal(item);
+      }));
+      container.querySelectorAll('button[data-del-bill]').forEach(b => b.addEventListener('click', () => {
+        state.bills = state.bills.filter(x => x.id !== b.dataset.delBill); saveState(); showToast('Bill removed', 'info'); renderApp(false);
+      }));
+    }
+
+    function renderWalletsAndGoals(container) {
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider">Wallets &amp; Apps</h3>
+              <button id="wg-add-wallet" class="px-2.5 py-1 rounded-lg glass-btn-primary text-[11px] font-semibold">+ Add Wallet</button>
+            </div>
+            ${state.accounts.length === 0 ? `<p class="text-xs text-slate-500 py-4 text-center">No wallets added yet.</p>` : `
+              <div class="divide-y divide-slate-200/40 dark:divide-purple-500/15">
+                ${state.accounts.map(a => `
+                  <div class="py-2 flex items-center justify-between gap-2 min-w-0">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      ${renderAppBadge(a.iconId, a.color)}
+                      <div class="min-w-0">
+                        <div class="text-xs font-semibold truncate">${escapeHtml(a.name)}</div>
+                        <div class="text-[10px] text-slate-500 dark:text-slate-400">${escapeHtml(a.subtype)} · ${a.type}</div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="text-xs font-bold tabular-nums ${a.type === 'liability' ? 'text-rose-500' : ''}">${a.type === 'liability' ? '-' : ''}${formatMoney(a.balance)}</span>
+                      <button data-edit-acc="${a.id}" class="p-1 rounded-lg glass-btn-soft"><i data-lucide="pencil" class="w-3 h-3"></i></button>
+                      <button data-del-acc="${a.id}" class="p-1 rounded-lg glass-btn-danger"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="glass-card rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider">Savings Goals</h3>
+              <button id="wg-add-goal" class="px-2.5 py-1 rounded-lg glass-btn-soft text-[11px] font-semibold">+ New Goal</button>
+            </div>
+            ${state.goals.length === 0 ? `<p class="text-xs text-slate-500 py-4 text-center">No savings goals yet.</p>` : `
+              <div class="space-y-2">
+                ${state.goals.map(g => {
+                  const pct = g.target > 0 ? Math.min(100, Math.round((g.current / g.target) * 100)) : 0;
+                  return `
+                    <div class="p-2.5 rounded-xl glass-panel space-y-1.5">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="font-semibold truncate">${escapeHtml(g.name)}</span>
+                        <span class="font-bold tabular-nums">${pct}%</span>
+                      </div>
+                      <div class="w-full h-2 rounded-full bg-slate-200/60 dark:bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full bg-emerald-500 dark:bg-purple-500" style="width:${pct}%"></div>
+                      </div>
+                      <div class="flex items-center justify-between text-[11px] tabular-nums">
+                        <span>${formatMoney(g.current)} / ${formatMoney(g.target)}</span>
+                        <div class="flex gap-1">
+                          <button data-fund-goal="${g.id}" class="px-2 py-0.5 rounded-md glass-btn-soft font-semibold">+ Fund</button>
+                          <button data-del-goal="${g.id}" class="px-1.5 py-0.5 rounded-md glass-btn-danger"><i data-lucide="x" class="w-3 h-3"></i></button>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      container.querySelector('#wg-add-wallet').addEventListener('click', () => openWalletModal());
+      container.querySelectorAll('button[data-edit-acc]').forEach(b => b.addEventListener('click', () => {
+        const a = state.accounts.find(x => x.id === b.dataset.editAcc); if (a) openWalletModal(a);
+      }));
+      container.querySelectorAll('button[data-del-acc]').forEach(b => b.addEventListener('click', () => {
+        state.accounts = state.accounts.filter(x => x.id !== b.dataset.delAcc); saveState(); renderApp(false);
+      }));
+
+      container.querySelector('#wg-add-goal').addEventListener('click', () => {
+        openModal('New Savings Goal', `
+          <form id="goal-form" novalidate class="space-y-3">
+            <div><input type="text" name="name" placeholder="Goal name (e.g. Emergency Fund)" class="w-full rounded-xl px-3 py-1.5 text-xs glass-input" /></div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><input type="number" step="0.01" name="target" placeholder="Target amount" class="w-full rounded-xl px-3 py-1.5 text-xs tabular-nums glass-input" /></div>
+              <div><input type="number" step="0.01" name="current" value="0" placeholder="Saved now" class="w-full rounded-xl px-3 py-1.5 text-xs tabular-nums glass-input" /></div>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" id="cancel-modal-btn" class="px-3.5 py-1.5 rounded-xl glass-btn-soft text-xs">Cancel</button>
+              <button type="submit" class="px-4 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold">Create</button>
+            </div>
+          </form>
+        `, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#goal-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            clearAllErrors(e.target);
+            const n = e.target.querySelector('[name="name"]');
+            const t = e.target.querySelector('[name="target"]');
+            const c = e.target.querySelector('[name="current"]');
+            const tv = parseStrictNumber(t.value), cv = c.value.trim() === '' ? 0 : parseStrictNumber(c.value);
+            let ok = true;
+            if (!n.value.trim()) { triggerInputError(n, 'Required'); ok = false; }
+            if (isNaN(tv) || tv <= 0) { triggerInputError(t, 'Enter > 0'); ok = false; }
+            if (isNaN(cv) || cv < 0) { triggerInputError(c, 'Must be >= 0'); ok = false; }
+            if (!ok) return;
+            state.goals.push({ id: 'goal_' + Date.now(), name: n.value.trim(), target: tv, current: cv });
+            saveState(); closeModal(); showToast('Goal created'); renderApp(false);
+          });
+        });
+      });
+
+      container.querySelectorAll('button[data-fund-goal]').forEach(b => b.addEventListener('click', () => {
+        const g = state.goals.find(x => x.id === b.dataset.fundGoal);
+        if (!g) return;
+        openModal(`Add Funds: ${g.name}`, `
+          <form id="fund-form" novalidate class="space-y-3">
+            <div><input type="number" step="0.01" name="amount" placeholder="Amount to add" class="w-full rounded-xl px-3 py-1.5 text-xs tabular-nums glass-input" /></div>
+            <div class="flex justify-end gap-2">
+              <button type="button" id="cancel-modal-btn" class="px-3.5 py-1.5 rounded-xl glass-btn-soft text-xs">Cancel</button>
+              <button type="submit" class="px-4 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold">Add</button>
+            </div>
+          </form>
+        `, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#fund-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            clearAllErrors(e.target);
+            const a = e.target.querySelector('[name="amount"]');
+            const v = parseStrictNumber(a.value);
+            if (isNaN(v) || v <= 0) { triggerInputError(a, 'Enter > 0'); return; }
+            g.current += v; saveState(); closeModal(); showToast('Funds added'); renderApp(false);
+          });
+        });
+      }));
+      container.querySelectorAll('button[data-del-goal]').forEach(b => b.addEventListener('click', () => {
+        state.goals = state.goals.filter(x => x.id !== b.dataset.delGoal); saveState(); renderApp(false);
+      }));
+    }
+
+    function renderSettings(container) {
+      const currOpts = Object.values(CURRENCIES)
+        .map(c => `<option value="${c.code}" ${c.code === state.currency ? 'selected' : ''}>${c.name}</option>`).join('');
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider">Appearance &amp; Preferences</h3>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium">Theme Mode</span>
+              <div class="flex gap-1.5">
+                <button id="set-theme-light" class="px-3 py-1 rounded-lg text-xs font-semibold ${state.theme === 'light' ? 'glass-btn-primary' : 'glass-btn-soft'}">Light (Mint)</button>
+                <button id="set-theme-dark" class="px-3 py-1 rounded-lg text-xs font-semibold ${state.theme === 'dark' ? 'glass-btn-primary' : 'glass-btn-soft'}">Dark (Purple)</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium">Display Currency</span>
+              <select id="set-currency" class="rounded-xl px-2.5 py-1.5 text-xs glass-input">${currOpts}</select>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium">Sound &amp; Haptics</span>
+              <button id="set-sound-toggle" class="px-3 py-1 rounded-lg text-xs font-semibold ${state.soundEnabled ? 'glass-btn-primary' : 'glass-btn-soft'}">${state.soundEnabled ? 'Enabled' : 'Muted'}</button>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/40 dark:border-purple-500/15">
+              <div>
+                <div class="text-xs font-medium">Due Date Notifications</div>
+                <div class="text-[10px] text-slate-500 dark:text-slate-400">Alert when bills are almost due</div>
+              </div>
+              <button id="set-notif-toggle" class="px-3 py-1 rounded-lg text-xs font-semibold ${state.notificationsEnabled ? 'glass-btn-primary' : 'glass-btn-soft'}">${state.notificationsEnabled ? 'On' : 'Off'}</button>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium">Remind Before Due</span>
+              <select id="set-notif-days" class="rounded-xl px-2.5 py-1 text-xs glass-input">
+                <option value="0" ${Number(state.notifyDaysBefore) === 0 ? 'selected' : ''}>Same day</option>
+                <option value="1" ${Number(state.notifyDaysBefore) === 1 ? 'selected' : ''}>1 day before</option>
+                <option value="3" ${Number(state.notifyDaysBefore) === 3 ? 'selected' : ''}>3 days before</option>
+                <option value="7" ${Number(state.notifyDaysBefore) === 7 ? 'selected' : ''}>7 days before</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium">Browser Push Alerts</span>
+              <button id="set-notif-perm" class="px-3 py-1 rounded-lg glass-btn-soft text-xs font-semibold">
+                ${typeof Notification !== 'undefined' && Notification.permission === 'granted' ? 'Granted · Test' : 'Enable Alerts'}
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/40 dark:border-purple-500/15">
+              <span class="text-xs font-medium">App Walkthrough</span>
+              <button id="set-replay-tour" class="px-3 py-1 rounded-lg glass-btn-soft text-xs font-semibold">Replay Guide</button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider">Custom Categories &amp; Bill Types</h3>
+            <form id="add-cat-form" novalidate class="flex gap-2">
+              <select name="group" class="rounded-xl px-2 py-1.5 text-xs glass-input">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+                <option value="bill">Bill Type</option>
+              </select>
+              <div class="flex-1"><input type="text" name="name" placeholder="New category name..." class="w-full rounded-xl px-2.5 py-1.5 text-xs glass-input" /></div>
+              <button type="submit" class="px-3 py-1.5 rounded-xl glass-btn-primary text-xs font-semibold">Add</button>
+            </form>
+            <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
+              ${['bill', 'expense', 'income'].map(grp => `
+                <div>
+                  <div class="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400 mb-1">${grp}</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${state.categories[grp].map(c => `
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg glass-panel text-[11px]">
+                        <span>${escapeHtml(c.name)}</span>
+                        <button type="button" data-del-cat="${grp}:${c.id}" class="text-slate-400 hover:text-rose-500">×</button>
+                      </span>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider">Data &amp; Backups</h3>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Everything is stored locally in your browser.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="set-export-csv" class="px-3 py-1.5 rounded-xl glass-btn-soft text-xs font-semibold">Export CSV</button>
+              <button id="set-export-json" class="px-3 py-1.5 rounded-xl glass-btn-soft text-xs font-semibold">Backup JSON</button>
+              <button id="set-import-json" class="px-3 py-1.5 rounded-xl glass-btn-soft text-xs font-semibold">Restore JSON</button>
+              <input id="set-import-input" type="file" accept=".json" class="hidden" />
+              <button id="set-clear-all" class="px-3 py-1.5 rounded-xl glass-btn-danger text-xs font-semibold">Clear All Data</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      container.querySelector('#set-theme-light').addEventListener('click', () => { state.theme = 'light'; saveState(); renderApp(false); });
+      container.querySelector('#set-theme-dark').addEventListener('click', () => { state.theme = 'dark'; saveState(); renderApp(false); });
+      container.querySelector('#set-currency').addEventListener('change', (e) => { state.currency = e.target.value; saveState(); renderApp(false); });
+      container.querySelector('#set-sound-toggle').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled; saveState(); renderApp(false);
+      });
+      container.querySelector('#set-notif-toggle').addEventListener('click', () => {
+        state.notificationsEnabled = !state.notificationsEnabled;
+        saveState();
+        renderApp(false);
+        if (state.notificationsEnabled) checkDueBillNotifications(true);
+      });
+      container.querySelector('#set-notif-days').addEventListener('change', (e) => {
+        state.notifyDaysBefore = Number(e.target.value);
+        saveState();
+        renderApp(false);
+        checkDueBillNotifications(true);
+      });
+      container.querySelector('#set-notif-perm').addEventListener('click', async () => {
+        if (typeof Notification === 'undefined') {
+          showToast('Browser notifications unavailable; in-app alerts active', 'info');
+          checkDueBillNotifications(true);
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          new Notification('VaultFlow Alerts Active', { body: 'You will be notified when bill due dates are almost up.' });
+          checkDueBillNotifications(true);
+          showToast('Test notification sent');
+          return;
+        }
+        try {
+          const perm = await Notification.requestPermission();
+          if (perm === 'granted') {
+            new Notification('VaultFlow Alerts Enabled', { body: 'You will be notified when bill due dates are almost up.' });
+            showToast('Browser notifications enabled');
+          } else {
+            showToast('Permission declined — in-app due alerts remain active', 'info');
+          }
+          renderApp(false);
+        } catch (err) {
+          showToast('In-app due alerts active', 'info');
+        }
+      });
+      container.querySelector('#set-replay-tour').addEventListener('click', () => {
+        state.activeView = 'overview'; saveState(); renderApp(false);
+        setTimeout(() => startSpotlightTour(), 180);
+      });
+
+      container.querySelector('#add-cat-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearAllErrors(e.target);
+        const grp = e.target.querySelector('[name="group"]').value;
+        const inp = e.target.querySelector('[name="name"]');
+        if (!inp.value.trim()) { triggerInputError(inp, 'Enter name'); return; }
+        state.categories[grp].push({ id: 'cat_' + Date.now(), name: inp.value.trim(), color: '#10b981' });
+        saveState(); showToast('Category added'); renderApp(false);
+      });
+
+      container.querySelectorAll('button[data-del-cat]').forEach(b => b.addEventListener('click', () => {
+        const [grp, id] = b.dataset.delCat.split(':');
+        if (state.categories[grp].length <= 1) { showToast('Keep at least 1 category', 'info'); return; }
+        state.categories[grp] = state.categories[grp].filter(c => c.id !== id);
+        saveState(); renderApp(false);
+      }));
+
+      container.querySelector('#set-export-csv').addEventListener('click', () => {
+        const rows = [['Date', 'Type', 'Description', 'Category', 'Wallet', 'Amount']];
+        state.transactions.forEach(t => rows.push([t.date, t.type, `"${t.description}"`, getCategoryInfo(t.type, t.category).name, getAccount(t.accountId)?.name || '', t.amount]));
+        const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `vaultflow-${TODAY_STR}.csv`; a.click();
+        showToast('CSV exported');
+      });
+
+      container.querySelector('#set-export-json').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `vaultflow-backup-${TODAY_STR}.json`; a.click();
+        showToast('Backup saved');
+      });
+
+      const impInp = container.querySelector('#set-import-input');
+      container.querySelector('#set-import-json').addEventListener('click', () => impInp.click());
+      impInp.addEventListener('change', (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const r = new FileReader();
+        r.onload = (ev) => {
+          try {
+            const p = JSON.parse(ev.target.result);
+            state = { ...getDefaultState(), ...p }; saveState(); showToast('Restored'); renderApp(true);
+          } catch { showToast('Invalid JSON', 'error'); }
+        };
+        r.readAsText(f);
+      });
+
+      container.querySelector('#set-clear-all').addEventListener('click', () => {
+        openModal('Clear All Data?', `
+          <p class="text-xs text-slate-600 dark:text-slate-300 mb-3">This removes all wallets, transactions, bills, and goals so you start completely fresh.</p>
+          <div class="flex justify-end gap-2">
+            <button id="cancel-modal-btn" class="px-3.5 py-1.5 rounded-xl glass-btn-soft text-xs">Cancel</button>
+            <button id="confirm-clear-btn" class="px-3.5 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-semibold">Clear All</button>
+          </div>
+        `, (body) => {
+          body.querySelector('#cancel-modal-btn').addEventListener('click', closeModal);
+          body.querySelector('#confirm-clear-btn').addEventListener('click', () => {
+            const t = state.theme, s = state.soundEnabled;
+            state = getDefaultState(); state.theme = t; state.soundEnabled = s;
+            saveState(); closeModal(); showToast('Cleared', 'info'); renderApp(true);
+          });
+        });
+      });
+    }
+
+    // =========================================================================
+    // 8. EXPANDED 7-STEP SPOTLIGHT WALKTHROUGH (SCROLL-LOCKED)
+    // =========================================================================
+    const TOUR_STEPS = [
+      {
+        target: '[data-tour="brand"]',
+        fallback: '[data-tour="brand-mobile"]',
+        title: 'Home Shortcut',
+        text: 'Tap the VaultFlow logo & name at the top left anytime to jump straight back to your Overview.',
+      },
+      {
+        target: '[data-tour="add-wallet"]',
+        title: 'Add Wallets & Installed Apps',
+        text: 'Press "+ Wallet" to search finance apps (GCash, Maya, BPI, SeaBank, etc.) with their icons or type any custom wallet name.',
+      },
+      {
+        target: '[data-tour="quick-record"]',
+        title: 'Quick Transaction Recorder',
+        text: 'Log expenses or income right here. Expenses check your wallet balance so you cannot accidentally go negative, and income triggers a celebratory counter.',
+      },
+      {
+        target: '[data-tour="add-tx"]',
+        title: 'Full Money Logger',
+        text: 'Use "Log Money" when you want to pick a custom date or edit transaction details in a modal.',
+      },
+      {
+        target: '[data-tour="add-bill"]',
+        title: 'Bills & Installment Plans',
+        text: 'Press "+ Bill" to add monthly, weekly, or Installment plans (set total months/weeks and the exact day to pay).',
+      },
+      {
+        target: '[data-tour="bills"]',
+        title: 'One-Click Bill Payment',
+        text: 'Upcoming bills appear here—press "Pay" to deduct from your wallet and automatically advance to the next due date.',
+      },
+      {
+        target: '[data-tour="nav-settings"]',
+        title: 'All Customizations in Settings',
+        text: 'Open Settings to switch between Mint Light and Purple Dark mode, toggle sound & haptics, change currency, add custom bill/expense types, or back up your data.',
+      },
+    ];
+
+    function startSpotlightTour() {
+      const layer = document.getElementById('tour-layer');
+      const ring = document.getElementById('tour-ring');
+      const card = document.getElementById('tour-card');
+      let idx = 0;
+      let activeEl = null;
+
+      const lockScroll = (locked) => {
+        document.documentElement.classList.toggle('tour-active', locked);
+        document.body.classList.toggle('tour-active', locked);
+      };
+
+      const positionElements = () => {
+        if (!activeEl) return;
+        const rect = activeEl.getBoundingClientRect();
+        const pad = 6;
+        ring.style.left = (rect.left - pad) + 'px';
+        ring.style.top = (rect.top - pad) + 'px';
+        ring.style.width = (rect.width + pad * 2) + 'px';
+        ring.style.height = (rect.height + pad * 2) + 'px';
+
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const cardW = Math.min(320, vw - 24);
+        const cardH = card.offsetHeight || 180;
+        let left = Math.min(Math.max(12, rect.left), vw - cardW - 12);
+        let top = rect.bottom + 14;
+        if (top + cardH + 12 > vh) top = Math.max(12, rect.top - cardH - 14);
+        card.style.left = left + 'px';
+        card.style.top = top + 'px';
+      };
+
+      const onResize = () => positionElements();
+
+      const finish = () => {
+        layer.classList.add('hidden');
+        lockScroll(false);
+        window.removeEventListener('resize', onResize);
+        try { localStorage.setItem(ONBOARD_KEY, 'true'); } catch (e) {}
+      };
+
+      const showStep = () => {
+        const step = TOUR_STEPS[idx];
+        let el = document.querySelector(step.target);
+        if ((!el || el.offsetParent === null) && step.fallback) {
+          el = document.querySelector(step.fallback);
+        }
+        if (!el || el.offsetParent === null) {
+          el = document.querySelector('[data-tour="wallets"]') || document.getElementById('view-title');
+        }
+        activeEl = el;
+
+        lockScroll(false);
+        el.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+        lockScroll(true);
+
+        const isLast = idx === TOUR_STEPS.length - 1;
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-purple-300">Step ${idx + 1} of ${TOUR_STEPS.length}</span>
+            <button id="tour-skip" class="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-white">Skip</button>
+          </div>
+          <h4 class="text-sm font-bold">${step.title}</h4>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${step.text}</p>
+          <div class="flex items-center justify-between pt-1">
+            ${idx > 0 ? `<button id="tour-prev" class="px-3 py-1 rounded-lg glass-btn-soft text-xs font-medium">Back</button>` : `<span></span>`}
+            <button id="tour-next" class="px-4 py-1.5 rounded-lg glass-btn-primary text-xs font-semibold">${isLast ? 'Finish' : 'Next →'}</button>
+          </div>
+        `;
+
+        layer.classList.remove('hidden');
+        requestAnimationFrame(positionElements);
+
+        card.querySelector('#tour-skip').addEventListener('click', finish);
+        card.querySelector('#tour-prev')?.addEventListener('click', () => { idx--; showStep(); });
+        card.querySelector('#tour-next').addEventListener('click', () => {
+          if (isLast) { finish(); showToast('Ready to track!'); }
+          else { idx++; showStep(); }
+        });
+      };
+
+      window.addEventListener('resize', onResize);
+      showStep();
+    }
+
+    // =========================================================================
+    // 9. MAIN RENDER & INIT
+    // =========================================================================
+    function renderApp(animateView = true) {
+      applyTheme();
+      destroyCharts();
+      renderNavigation();
+
+      const view = document.getElementById('app-view');
+      if (animateView) {
+        view.classList.remove('animate-view-enter');
+        void view.offsetWidth;
+        view.classList.add('animate-view-enter');
+      }
+
+      if (state.activeView === 'overview') renderOverview(view);
+      else if (state.activeView === 'transactions') renderTransactions(view);
+      else if (state.activeView === 'bills') renderBills(view);
+      else if (state.activeView === 'wallets') renderWalletsAndGoals(view);
+      else if (state.activeView === 'settings') renderSettings(view);
+      else renderOverview(view);
+
+      lucide.createIcons();
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      const interactive = e.target.closest('button, select, input[type="checkbox"]');
+      if (interactive) {
+        playFeedback(interactive.matches('select, input[type="checkbox"]') ? 'toggle' : 'tap');
+      }
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const ripple = document.createElement('span');
+      ripple.className = 'press-ripple';
+      ripple.style.width = ripple.style.height = size + 'px';
+      ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+      ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+      btn.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 500);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const goHome = () => {
+        state.activeView = 'overview';
+        saveState();
+        document.getElementById('mobile-nav-drawer').classList.add('hidden');
+        renderApp(true);
+      };
+      document.getElementById('desktop-brand-btn').addEventListener('click', goHome);
+      document.getElementById('mobile-brand-btn').addEventListener('click', goHome);
+
+      document.getElementById('quick-add-wallet-btn').addEventListener('click', () => openWalletModal());
+      document.getElementById('quick-add-bill-btn').addEventListener('click', () => openBillModal());
+      document.getElementById('quick-add-tx-btn').addEventListener('click', () => openTransactionModal());
+      document.getElementById('mobile-add-tx-btn').addEventListener('click', () => openTransactionModal());
+
+      const replayTour = () => {
+        state.activeView = 'overview'; saveState(); renderApp(false); setTimeout(startSpotlightTour, 120);
+      };
+      document.getElementById('desktop-guide-btn').addEventListener('click', replayTour);
+      document.getElementById('mobile-guide-btn').addEventListener('click', replayTour);
+
+      document.getElementById('mobile-menu-toggle').addEventListener('click', () => document.getElementById('mobile-nav-drawer').classList.remove('hidden'));
+      document.getElementById('mobile-menu-close').addEventListener('click', () => document.getElementById('mobile-nav-drawer').classList.add('hidden'));
+      document.getElementById('mobile-nav-drawer').addEventListener('click', (e) => {
+        if (e.target.id === 'mobile-nav-drawer') document.getElementById('mobile-nav-drawer').classList.add('hidden');
+      });
+
+      document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+      document.getElementById('modal-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'modal-backdrop') closeModal();
+      });
+
+      renderApp(true);
+
+      const splash = document.getElementById('launch-splash');
+      let splashDismissed = false;
+      const finishSplash = () => {
+        if (splashDismissed) return;
+        splashDismissed = true;
+        if (splash) {
+          splash.classList.add('splash-exit');
+          setTimeout(() => splash.classList.add('hidden'), 460);
+        }
+        setTimeout(() => {
+          let done = false;
+          try { done = localStorage.getItem(ONBOARD_KEY) === 'true'; } catch (e) {}
+          if (!done) startSpotlightTour();
+          checkDueBillNotifications(false);
+        }, 480);
+      };
+
+      if (splash) {
+        splash.addEventListener('click', finishSplash);
+        setTimeout(finishSplash, 1450);
+      } else {
+        finishSplash();
+      }
+    });
+  </script>
+</body>
+</html>

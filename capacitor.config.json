@@ -1,0 +1,6 @@
+{
+  "appId": "com.vaultflow.app",
+  "appName": "VaultFlow",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
